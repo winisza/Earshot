@@ -1,5 +1,9 @@
 # Earshot
 
+<p align="center">
+  <img src="logo/earshot-icon-512.png" alt="Earshot icon" width="180"/>
+</p>
+
 A small macOS recorder for the sound your Mac is playing.
 
 - **Sources:** all system audio, one app (including its helper processes, e.g. a browser's
