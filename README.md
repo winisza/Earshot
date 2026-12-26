@@ -40,15 +40,30 @@ A small macOS recorder for the sound your Mac is playing.
 
 Requires macOS 14.4+. Uses Core Audio process taps, so no extra audio driver is needed.
 
+## Install
+
+1. Download `Earshot-1.0.zip` from the [latest release](https://github.com/winisza/Earshot/releases/latest),
+   unzip it and move Earshot to your Applications folder.
+2. Open it. macOS blocks it the first time, because the app isn't signed with an Apple developer
+   certificate. Go to *System Settings › Privacy & Security*, scroll down to the message about Earshot
+   and click *Open Anyway*.
+3. Allow audio recording when macOS asks.
+
+The app runs on Apple Silicon and Intel Macs, but it hasn't been tested on a real Intel Mac yet.
+If you'd rather not open an unsigned download, build it yourself:
+
 ## Build
 
 ```bash
+git clone https://github.com/winisza/Earshot.git && cd Earshot
 ./build.sh            # builds build/Earshot.app
 ./build.sh --install  # also copies it to ~/Applications
+./build.sh --release  # Apple Silicon + Intel, packed as build/Earshot-<version>.zip
 ```
 
-Needs only the Xcode Command Line Tools. The app is signed ad hoc, so after each rebuild macOS
-may ask for the recording permission again.
+Needs only the Xcode Command Line Tools, version 26 or later (the Control Center button uses the
+macOS 26 SDK). The app is signed ad hoc, so after each rebuild macOS may ask for the recording
+permission again.
 
 ## Permissions
 
