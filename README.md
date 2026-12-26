@@ -70,3 +70,7 @@ The Control Center extension (`Controls/`) runs `RecordWhatsPlayingIntent`, whic
 The tap needs a clock device. Earshot picks an output-only device (the default output if it has no
 inputs, otherwise the built-in speakers), so recording never opens an interface's microphone inputs or
 switches Bluetooth headphones into call mode. Nothing is played through that device.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
