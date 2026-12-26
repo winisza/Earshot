@@ -1,0 +1,55 @@
+{
+  "actions" : {
+    "RecordWhatsPlayingIntent" : {
+      "assistantDefinedSchemas" : [],
+      "assistantDefinedSchemaTraits" : [],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [],
+      "fullyQualifiedTypeName" : "EarshotControls.RecordWhatsPlayingIntent",
+      "identifier" : "RecordWhatsPlayingIntent",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "15EarshotControls24RecordWhatsPlayingIntentV",
+      "mangledTypeNameByBundleIdentifier" : {},
+      "mangledTypeNameByBundleIdentifierV2" : {},
+      "mangledTypeNameV2" : "15EarshotControls24RecordWhatsPlayingIntentV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [],
+      "systemProtocolMetadataV2" : [],
+      "systemProtocols" : [],
+      "title" : {
+        "alternatives" : [],
+        "key" : "Record What's Playing"
+      },
+      "typeSpecificMetadata" : [],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [],
+  "assistantIntentNegativePhrases" : [],
+  "assistantIntents" : [],
+  "autoShortcuts" : [],
+  "entities" : {},
+  "enums" : [],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27A225b"
+  },
+  "negativePhrases" : [],
+  "queries" : {},
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

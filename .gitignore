@@ -1,0 +1,5 @@
+# Built by build.sh
+build/
+
+# macOS
+.DS_Store
