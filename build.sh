@@ -1,33 +1,18 @@
 #!/bin/zsh
-# Builds Earshot.app into ./build. Pass --install to copy it to ~/Applications, or --release to
-# build for Apple Silicon and Intel and pack the app as build/Earshot-<version>.zip.
+# Builds Earshot.app (Apple Silicon) into ./build. Pass --install to copy it to ~/Applications, or
+# --release to pack it as build/Earshot-<version>.zip.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 APP=build/Earshot.app
-ARCHS=("$(uname -m)")
-if [[ "${1:-}" == "--release" ]]; then ARCHS=(arm64 x86_64); fi
-
-# compile <macOS version> <output> <swiftc arguments…>: one binary with every architecture in ARCHS.
-compile() {
-  local os=$1 out=$2 arch
-  shift 2
-  local parts=()
-  for arch in $ARCHS; do
-    swiftc -O -swift-version 5 -parse-as-library -target "$arch-apple-macos$os" "$@" -o "$out.$arch"
-    parts+=("$out.$arch")
-  done
-  lipo -create $parts -output "$out"
-  rm $parts
-}
-
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/icon
 
 echo "Compiling…"
-compile 14.4 "$APP/Contents/MacOS/Earshot" \
+swiftc -O -swift-version 5 -parse-as-library \
+  -target arm64-apple-macos14.4 \
   -framework SwiftUI -framework AppKit -framework CoreAudio -framework AVFoundation -framework Accelerate \
-  Sources/*.swift
+  Sources/*.swift -o "$APP/Contents/MacOS/Earshot"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
@@ -51,11 +36,12 @@ echo "Compiling Control Center extension…"
 # Extensions must start in _NSExtensionMain (as Xcode links them), not the Swift main;
 # otherwise the system's extension setup never runs and the extension crashes on launch.
 # The module name must match "EarshotControls" in Controls/Metadata.appintents.
-compile 26.0 "$APPEX/Contents/MacOS/EarshotControls" \
-  -application-extension -module-name EarshotControls \
+swiftc -O -swift-version 5 -parse-as-library -application-extension \
+  -module-name EarshotControls \
+  -target arm64-apple-macos26.0 \
   -framework WidgetKit -framework SwiftUI -framework AppIntents -framework AppKit \
   -Xlinker -e -Xlinker _NSExtensionMain \
-  Controls/EarshotControls.swift
+  Controls/EarshotControls.swift -o "$APPEX/Contents/MacOS/EarshotControls"
 cp Controls/Info.plist "$APPEX/Contents/Info.plist"
 mkdir -p "$APPEX/Contents/Resources"
 cp -R Controls/Metadata.appintents "$APPEX/Contents/Resources/"
@@ -66,7 +52,7 @@ nm "$APPEX/Contents/MacOS/EarshotControls" | grep 's15EarshotControls24RecordWha
 codesign --force --sign - --entitlements Controls/Controls.entitlements "$APPEX"
 
 codesign --force --sign - "$APP"
-echo "Built $APP (${ARCHS[*]})"
+echo "Built $APP"
 
 if [[ "${1:-}" == "--release" ]]; then
   ZIP="build/Earshot-$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist").zip"

@@ -38,7 +38,8 @@ A small macOS recorder for the sound your Mac is playing.
 - **Links:** `earshot://toggle-playing`, `earshot://record-playing`, `earshot://record`, `earshot://stop`
   (usable from Shortcuts, Raycast, scripts: `open earshot://stop`).
 
-Requires macOS 14.4+. Uses Core Audio process taps, so no extra audio driver is needed.
+Requires a Mac with Apple Silicon (M1 or newer) and macOS 14.4+. Uses Core Audio process taps, so no
+extra audio driver is needed.
 
 ## Install
 
@@ -49,7 +50,6 @@ Requires macOS 14.4+. Uses Core Audio process taps, so no extra audio driver is 
    and click *Open Anyway*.
 3. Allow audio recording when macOS asks.
 
-The app runs on Apple Silicon and Intel Macs, but it hasn't been tested on a real Intel Mac yet.
 If you'd rather not open an unsigned download, build it yourself:
 
 ## Build
@@ -58,7 +58,7 @@ If you'd rather not open an unsigned download, build it yourself:
 git clone https://github.com/winisza/Earshot.git && cd Earshot
 ./build.sh            # builds build/Earshot.app
 ./build.sh --install  # also copies it to ~/Applications
-./build.sh --release  # Apple Silicon + Intel, packed as build/Earshot-<version>.zip
+./build.sh --release  # also packs it as build/Earshot-<version>.zip
 ```
 
 Needs only the Xcode Command Line Tools, version 26 or later (the Control Center button uses the
