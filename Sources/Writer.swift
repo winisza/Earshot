@@ -95,35 +95,33 @@ enum RecordingFormat: String, CaseIterable, Identifiable {
 /// Writes buffers to disk off the audio thread and keeps peak levels for the meter.
 final class RecordingWriter {
     let url: URL
-    let inputFormat: AVAudioFormat
 
     private var file: AVAudioFile?
+    /// Set while the incoming audio's format differs from the file's.
     private var converter: AVAudioConverter?
+    private var inputFormat: AVAudioFormat
     private let queue = DispatchQueue(label: "earshot.writer", qos: .userInitiated)
     private let lock = NSLock()
-    private var framesWritten: Int64 = 0
+    private var secondsWritten: TimeInterval = 0
     private var peaks: [Float]
     private var failure: Error?
 
     init(url: URL, format: RecordingFormat, input: AVAudioFormat) throws {
         self.url = url
-        inputFormat = input
         var fileRate = input.sampleRate
         if format == .aac && fileRate > 48_000 { fileRate = 48_000 } // AAC tops out at 48 kHz
         let file = try AVAudioFile(forWriting: url,
                                    settings: format.settings(sampleRate: fileRate, channels: Int(input.channelCount)),
                                    commonFormat: .pcmFormatFloat32,
                                    interleaved: false)
-        let processing = file.processingFormat
-        if processing.sampleRate != input.sampleRate || processing.channelCount != input.channelCount {
-            converter = AVAudioConverter(from: input, to: processing)
-        }
+        inputFormat = input
+        converter = Self.converter(from: input, to: file.processingFormat)
         self.file = file
         peaks = Array(repeating: 0, count: Int(input.channelCount))
     }
 
     var seconds: TimeInterval {
-        locked { Double(framesWritten) / inputFormat.sampleRate }
+        locked { secondsWritten }
     }
 
     var error: Error? { locked { failure } }
@@ -141,6 +139,10 @@ final class RecordingWriter {
         queue.async { [self] in
             measure(buffer)
             guard let file else { return }
+            if buffer.format != inputFormat { // the device switched to another sample rate
+                inputFormat = buffer.format
+                converter = Self.converter(from: inputFormat, to: file.processingFormat)
+            }
             do {
                 if let converter {
                     try file.write(from: convert(buffer, using: converter, to: file.processingFormat))
@@ -171,11 +173,16 @@ final class RecordingWriter {
             vDSP_maxmgv(data[channel], 1, &newPeaks[channel], frames)
         }
         locked {
-            framesWritten += Int64(buffer.frameLength)
+            secondsWritten += Double(buffer.frameLength) / buffer.format.sampleRate
             for channel in newPeaks.indices where channel < peaks.count {
                 peaks[channel] = max(peaks[channel], newPeaks[channel])
             }
         }
+    }
+
+    private static func converter(from input: AVAudioFormat, to output: AVAudioFormat) -> AVAudioConverter? {
+        guard input.sampleRate != output.sampleRate || input.channelCount != output.channelCount else { return nil }
+        return AVAudioConverter(from: input, to: output)
     }
 
     private func convert(_ buffer: AVAudioPCMBuffer, using converter: AVAudioConverter,

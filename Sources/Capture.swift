@@ -15,7 +15,8 @@ final class ProcessTap {
 
     let tapID: AudioObjectID
     let aggregateID: AudioObjectID
-    /// Format of the buffers the aggregate device delivers for the tap.
+    /// Format of the buffers the aggregate device delivers for the tap. Its sample rate can be wrong
+    /// (see CA.nominalSampleRate).
     let ioFormat: AudioStreamBasicDescription
     /// How many input buffers at the end of each IO callback belong to the tap.
     let tapBufferCount: Int
@@ -83,6 +84,7 @@ final class ProcessTap {
         ioFormat = format
         tapBufferCount = max(1, streams.count)
         Log.write("Tap ready. tap format: \(tapFormat?.summary ?? "?"); io format: \(format.summary); "
+                  + "device rate: \(CA.nominalSampleRate(aggregate).map { "\(Int($0)) Hz" } ?? "?"); "
                   + "input streams: \(streams.count); clock: \(clockUID ?? "none"); processes: \(currentProcesses)")
     }
 
@@ -125,7 +127,13 @@ final class DeviceCapture {
     }
 
     let deviceID: AudioObjectID
-    let outputFormat: AVAudioFormat
+    /// Format of the buffers handed out from now on. The sample rate follows the device's, which can
+    /// change while capturing, so go by each buffer's own format.
+    var outputFormat: AVAudioFormat {
+        formatLock.lock()
+        defer { formatLock.unlock() }
+        return currentFormat
+    }
     var onBuffer: ((AVAudioPCMBuffer) -> Void)?
 
     private let selection: BufferSelection
@@ -133,6 +141,10 @@ final class DeviceCapture {
     private var procID: AudioDeviceIOProcID?
     private let ioQueue = DispatchQueue(label: "earshot.io", qos: .userInteractive)
     private var loggedLayout = false
+    private let formatLock = NSLock()
+    private var currentFormat: AVAudioFormat
+    private let rateQueue = DispatchQueue(label: "earshot.sample-rate")
+    private var rateListener: AudioObjectPropertyListenerBlock?
 
     init(deviceID: AudioObjectID, streamFormat: AudioStreamBasicDescription, channels: Int,
          selection: BufferSelection) throws {
@@ -143,11 +155,16 @@ final class DeviceCapture {
         self.deviceID = deviceID
         self.selection = selection
         channelCount = min(channels, 2)
-        guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: streamFormat.mSampleRate,
-                                         channels: AVAudioChannelCount(channelCount), interleaved: false) else {
+        let rate = CA.nominalSampleRate(deviceID) ?? streamFormat.mSampleRate
+        guard let format = Self.format(sampleRate: rate, channels: channelCount) else {
             throw RecorderError.unsupportedFormat
         }
-        outputFormat = format
+        currentFormat = format
+    }
+
+    private static func format(sampleRate: Double, channels: Int) -> AVAudioFormat? {
+        AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate,
+                      channels: AVAudioChannelCount(channels), interleaved: false)
     }
 
     func start() throws {
@@ -157,8 +174,10 @@ final class DeviceCapture {
         var newProcID: AudioDeviceIOProcID?
         try check(AudioDeviceCreateIOProcIDWithBlock(&newProcID, deviceID, ioQueue, block), "Setting up audio input")
         guard let newProcID else { throw RecorderError.unsupportedFormat }
+        watchSampleRate()
         let status = AudioDeviceStart(deviceID, newProcID)
         guard status == noErr else {
+            stopWatchingSampleRate()
             AudioDeviceDestroyIOProcID(deviceID, newProcID)
             throw CoreAudioError(action: "Starting the audio device", status: status)
         }
@@ -167,12 +186,39 @@ final class DeviceCapture {
 
     func stop() {
         guard let procID else { return }
+        stopWatchingSampleRate()
         AudioDeviceStop(deviceID, procID)
         AudioDeviceDestroyIOProcID(deviceID, procID)
         self.procID = nil
     }
 
     deinit { stop() }
+
+    private func watchSampleRate() {
+        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.updateSampleRate() }
+        var addr = CA.propertyAddress(kAudioDevicePropertyNominalSampleRate)
+        if AudioObjectAddPropertyListenerBlock(deviceID, &addr, rateQueue, listener) == noErr {
+            rateListener = listener
+        }
+        updateSampleRate() // in case it changed since init
+    }
+
+    private func stopWatchingSampleRate() {
+        guard let rateListener else { return }
+        var addr = CA.propertyAddress(kAudioDevicePropertyNominalSampleRate)
+        AudioObjectRemovePropertyListenerBlock(deviceID, &addr, rateQueue, rateListener)
+        self.rateListener = nil
+    }
+
+    private func updateSampleRate() {
+        guard let rate = CA.nominalSampleRate(deviceID) else { return }
+        formatLock.lock()
+        defer { formatLock.unlock() }
+        guard rate != currentFormat.sampleRate,
+              let format = Self.format(sampleRate: rate, channels: channelCount) else { return }
+        Log.write("Sample rate changed from \(Int(currentFormat.sampleRate)) to \(Int(rate)) Hz")
+        currentFormat = format
+    }
 
     private func process(_ input: UnsafePointer<AudioBufferList>) {
         let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))

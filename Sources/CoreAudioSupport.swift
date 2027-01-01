@@ -163,6 +163,13 @@ enum CA {
         try? read(stream, kAudioStreamPropertyVirtualFormat, default: AudioStreamBasicDescription())
     }
 
+    /// The rate a device really runs at. Go by this rather than by a stream's format: a tap's stream
+    /// keeps saying 48 kHz even when its aggregate device runs (and delivers audio) at 44.1 kHz.
+    static func nominalSampleRate(_ device: AudioObjectID) -> Double? {
+        guard let rate = try? read(device, kAudioDevicePropertyNominalSampleRate, default: Float64(0)), rate > 0 else { return nil }
+        return rate
+    }
+
     /// An output-only device to act as the clock for a tap's aggregate device.
     /// Devices with inputs are avoided on purpose: pulling them into the aggregate
     /// would open their microphone (and push Bluetooth headphones into call mode).
