@@ -43,7 +43,7 @@ extra audio driver is needed.
 
 ## Install
 
-1. Download `Earshot-1.0.zip` from the [latest release](https://github.com/winisza/Earshot/releases/latest),
+1. Download the `Earshot-….zip` file from the [latest release](https://github.com/winisza/Earshot/releases/latest),
    unzip it and move Earshot to your Applications folder.
 2. Open it. macOS blocks it the first time, because the app isn't signed with an Apple developer
    certificate. Go to *System Settings › Privacy & Security*, scroll down to the message about Earshot
